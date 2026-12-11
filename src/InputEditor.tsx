@@ -1,5 +1,6 @@
 import { ArrowRightLeft, BookOpen, ChevronDown, Info, Trash2 } from 'lucide-react'
 import { CLASS_NAMES, CLASSES, GRADES, GROUPS, hours, lessons, parseQuantity } from './domain'
+import { BILLING_MODES } from '../packages/application/billing-copy'
 import type { ClassSize, Entry, Quantity } from './domain'
 
 export interface Row {
@@ -41,9 +42,11 @@ interface Props {
   setOpenGrades: (value: number[]) => void
   onClear: () => void
   onCalculate: () => void
+  useWeightedRule: boolean
+  onToggleRule: (checked: boolean) => void
   error: string
 }
-export default function InputEditor({ rows, setRow, openGroups, setOpenGroups, openGrades, setOpenGrades, onClear, onCalculate, error }: Props) {
+export default function InputEditor({ rows, setRow, openGroups, setOpenGroups, openGrades, setOpenGrades, onClear, onCalculate, useWeightedRule, onToggleRule, error }: Props) {
   const total = rows.reduce((sum, r) => sum + r.hoursHundredths, 0)
   const totalSafe = Number.isSafeInteger(total)
   const gradeCount = new Set(rows.filter(r => r.hoursHundredths > 0).map(r => r.gradeId)).size
@@ -106,6 +109,8 @@ export default function InputEditor({ rows, setRow, openGroups, setOpenGroups, o
       <div className="class-totals">{CLASSES.map(size => { const sum = rows.filter(r => r.classSize === size).reduce((n, r) => n + r.hoursHundredths, 0); return <span key={size}>{CLASS_NAMES[size]} <b>{Number.isSafeInteger(sum) ? hours(sum) : '—'}</b> 小时</span> })}</div>
       {hasPending && <p className="field-note">合计暂按最近一次合法输入展示，请完成输入后计算。</p>}
       {error && <p className="field-error" role="alert">{error}</p>}
+      <label className="billing-switch"><input type="checkbox" role="switch" checked={useWeightedRule} onChange={e => onToggleRule(e.target.checked)} aria-describedby="trial-billing-note" /> 使用新版计费规则</label>
+      <p className="field-note" id="trial-billing-note">{useWeightedRule ? BILLING_MODES.weighted : BILLING_MODES.actual}</p>
       <button className="primary-button calculate-button" onClick={onCalculate}>计算课时费 <span aria-hidden="true">→</span></button>
       <p className="privacy-note"><Info size={13} />课时与结果仅在本页保留，刷新后清空</p>
     </div>

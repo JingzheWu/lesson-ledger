@@ -13,7 +13,7 @@
 | 云函数运行时 | Nodejs18.15（cloudbaserc.example.json）；函数入口 index.main |
 | 微信服务端SDK | wx-server-sdk 4.0.2（固定）；生产依赖由云函数 package-lock.json 锁定 |
 | 云函数业务包输出 | Node.js 18 |
-| 规则 / 记录结构 | lower-grade-first-v1 / schemaVersion 1 |
+| 规则 / 记录结构 | lower-grade-first-v1 或 weighted-hours-first-v2 / schemaVersion 1 |
 
 腾讯云目前列出了 Node.js 18.15 的云函数运行环境；实际账号可选运行时应在控制台联调时再次确认。参见[运行环境支持](https://docs.cloudbase.net/cloud-function/runtime-support)。若该环境不再提供18.15，显式升级运行时配置和此表，重新测试后部署，不静默修改基线。
 
@@ -140,3 +140,7 @@ corepack pnpm test:e2e --workers=4
 可信身份和小程序调用的官方说明见[小程序调用云函数](https://docs.cloudbase.net/en/recipes/add-cloud-function-wechat-miniprogram)，事务约束见[数据库事务](https://docs.cloudbase.net/database/transaction)。
 
 本次还直接核对了安装的 `wx-server-sdk@4.0.2/index.js` 与其 `@cloudbase/database@1.4.3/dist/commonjs/transaction/index.js`：可信身份读取上下文、缺失文档返回null选项、事务回调返回值、业务异常回滚和事务冲突重试。自动化测试用实际SDK配合传输替身验证这些接口行为；真实云端事务冲突、规则和索引执行仍在部署后验收，不把本地测试等同于云联调。
+
+### 试算规则切换升级
+
+运行 `pnpm build:wechat` 后先部署新版 `ledger` 云函数，再发布配套小程序。新版云函数仍接受旧版试算请求；已有记录不迁移、不重算。

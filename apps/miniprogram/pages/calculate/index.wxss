@@ -18,3 +18,6 @@
 .sheet-keyboard .sheet-footer { padding-bottom: 12px; }
 .picker-field { min-height: 54px; padding: 16px 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid #e6ece3; }
 .picker-value { display: flex; align-items: center; gap: 8px; }
+
+.with-billing-switch { padding-bottom: calc(220px + env(safe-area-inset-bottom)); }
+.billing-switch { margin: 4px 0; }

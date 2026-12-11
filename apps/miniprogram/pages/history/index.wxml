@@ -6,7 +6,7 @@
   <view class="card empty" wx:if="{{ready && !loading && !error && !records.length}}"><view class="empty-icon">▤</view><view>暂无已保存记录</view><view class="subtitle">核对计算结果后，点击“保存到云端”。</view><button class="primary" bindtap="calculate">前往计算</button></view>
   <view wx:for="{{records}}" wx:key="id" class="card">
     <view class="row"><view class="card-title">{{item.month}}</view><view class="tag">已保存</view></view>
-    <block wx:if="{{item.compatible}}"><view class="amount small">{{item.amount}}<text class="unit">元</text></view><view class="muted">{{item.hours}} 小时 · {{item.totalLessons}} 节</view></block>
+    <block wx:if="{{item.compatible}}"><view class="amount small">{{item.amount}}<text class="unit">元</text></view><view class="muted">{{item.hours}} 小时 · {{item.totalLessons}} 节</view><view class="muted">{{item.ruleLabel}}</view></block>
     <view wx:else class="notice warning">此记录需要更新小程序后查看</view>
     <view class="line muted">保存时间 {{item.savedTime}}</view><view class="muted">计费表时间 {{item.configTime}}</view>
     <button bindtap="open" data-id="{{item.id}}">查看记录<image class="icon" src="/assets/icons/right.png" mode="aspectFit" aria-hidden="true" /></button>
