@@ -1,4 +1,4 @@
-<view class="page space-bottom">
+<view class="page space-bottom with-billing-switch">
   <view class="eyebrow">LESSON LEDGER</view>
   <view class="title">每一课，都有数</view>
   <view class="subtitle">月度课时费 · 先核对，再保存</view>
@@ -27,8 +27,9 @@
   <view wx:if="{{result}}" class="card result-card" id="result">
     <view class="row"><view>{{result.month}} 月度课时费</view><text class="tag">{{resultLabel}}</text></view>
     <view class="amount">{{result.amount}}<text class="unit">元</text></view>
-    <view class="muted">{{result.hours}} 小时 · 折算 {{result.lessons}} 节</view>
-    <view class="notice warning" wx:if="{{resultState === 'stale'}}">输入或计费表已变化，上方为上次结果，请重新计算。</view>
+    <view class="muted">实际授课 {{result.hours}} 小时 · {{result.lessons}} 节</view>
+    <view class="muted">{{result.ruleLabel}}<text wx:if="{{result.weighted}}"> · 计费工时 {{result.billedHours}} 小时</text></view>
+    <view class="notice warning" wx:if="{{resultState === 'stale'}}">输入、计费方式或计费表已变化，上方为上次结果，请重新计算。</view>
     <view class="muted" wx:if="{{result.zero}}">本月暂无授课</view>
     <button bindtap="detail">查看计算明细</button>
     <button class="primary" wx:if="{{resultState !== 'saved'}}" disabled="{{!canSave}}" loading="{{resultState === 'saving'}}" bindtap="save">{{resultState === 'unknown' || resultState === 'failed' ? '重试保存到云端' : '保存到云端'}}</button>
@@ -36,9 +37,10 @@
     <block wx:if="{{resultState === 'saved'}}"><view class="subtitle">保存于 {{savedTime}}</view><button class="primary" bindtap="record">查看记录</button></block>
   </view>
   <view class="subtitle footnote">计算不会上传课时或结果。未保存试算关闭后可能丢失。课时费仅供核对，不代表工资已发放。</view>
+  <view class="subtitle">{{billingModes.weighted}}</view>
+  <view class="subtitle">{{billingModes.actual}}</view>
 </view>
-<!-- Keep the calculation action reachable even if a native keyboard event is missing. -->
-<view class="bottom-bar {{keyboardOpen ? 'bottom-bar-inline' : ''}}"><view class="row"><view><text class="total">{{totalHours}}</text> 小时</view><view class="muted">折算 {{totalLessons}} 节</view></view><button class="primary" bindtap="calculate" disabled="{{!canCalculate}}">{{result ? '重新计算课时费' : '计算课时费'}}</button></view>
+<view class="bottom-bar {{keyboardOpen ? 'bottom-bar-inline' : ''}}"><view class="row"><view><text class="total">{{totalHours}}</text> 小时</view><view class="muted">折算 {{totalLessons}} 节</view></view><view class="row billing-switch"><label for="trial-billing-switch">使用新版计费规则</label><switch id="trial-billing-switch" aria-label="使用新版计费规则" checked="{{useWeightedRule}}" disabled="{{busy}}" color="#37664a" bindchange="changeBillingRule" /></view><button class="primary" bindtap="calculate" disabled="{{!canCalculate}}">{{result ? '重新计算课时费' : '计算课时费'}}</button></view>
 <view class="overlay" wx:if="{{sheet}}" bindtap="closeSheet" catchtouchmove="stop">
   <view class="sheet" style="padding-bottom: {{keyboardInset}}px" catchtap="stop">
     <view class="sheet-content {{keyboardOpen ? 'sheet-keyboard' : ''}}" style="height: {{sheetHeight}}px">

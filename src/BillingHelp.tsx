@@ -2,7 +2,7 @@ import { CircleHelp, SlidersHorizontal, X } from 'lucide-react'
 import { GROUPS, money, TIERS } from './domain'
 import type { Config } from './domain'
 import { useModal } from './useModal'
-import { BILLING_EXPLANATION } from '../packages/application/billing-copy'
+import { BILLING_EXPLANATION, BILLING_MODES } from '../packages/application/billing-copy'
 
 interface Props {
   config: Config
@@ -31,7 +31,7 @@ export default function BillingHelp({ config, onClose, onEditRates, returnFocus 
           </div>
           <div className="table-scroll help-rates-scroll" role="region" aria-label="当前计费阶梯表" tabIndex={0}>
             <table className="rate-table help-rate-table" aria-labelledby="help-rates-title">
-              <thead><tr><th scope="col">累计授课小时</th>{GROUPS.map(group => <th scope="col" key={group.name}>{group.name}</th>)}</tr></thead>
+              <thead><tr><th scope="col">累计计费工时</th>{GROUPS.map(group => <th scope="col" key={group.name}>{group.name}</th>)}</tr></thead>
               <tbody>{config.rates.map((rates, tierId) => <tr key={tierId}>
                 <th scope="row">{TIERS[tierId]}</th>
                 {rates.map((rate, groupId) => <td key={groupId}>{money(rate)}</td>)}
@@ -55,7 +55,7 @@ export default function BillingHelp({ config, onClose, onEditRates, returnFocus 
           </li>
           <li>
             <span className="help-step-number">04</span>
-            <div><h3>逐条计算到分，再汇总金额</h3><p>基础单价取对应年级组与阶梯的价格；一对一 ×1.0、一对二 ×1.2、一对三 ×1.3。</p><div className="help-formula">分段课时费 = 分配小时 × 基础单价 × 班型系数</div><p>中间结果不提前舍入，每条最终明细四舍五入到分，再相加得到阶梯小计与月度课时费。</p></div>
+            <div><h3>逐条计算到分，再汇总金额</h3><p>基础单价取对应年级组与阶梯的价格；一对一 ×1.0、一对二 ×1.2、一对三 ×1.3。</p><p>{BILLING_MODES.weighted}</p><p>{BILLING_MODES.actual}</p><p>{BILLING_MODES.selection}</p><p>中间结果不提前舍入，每条最终明细四舍五入到分，再相加得到阶梯小计与月度课时费。</p></div>
           </li>
         </ol>
         <p className="help-context">基础单价可在“计费设置”中查看和修改。月份仅作结算标签，不自动匹配历史价格；计算后可在结果末尾核对本次使用的完整计费表。</p>

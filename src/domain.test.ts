@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calculate, defaultConfig, hours, lessons, money, parsePrice, parseQuantity } from './domain'
+import { calculate, defaultConfig, hours, lessons, money, parsePrice, parseQuantity, tierHours, WEIGHTED_RULE_VERSION } from './domain'
 import type { ClassSize, Entry } from './domain'
 
 const time = '2026-09-10T10:00:00.000Z'
@@ -103,4 +103,13 @@ describe('精度、约束与快照', () => {
     expect(() => run([{ gradeId: 0, classSize: 1, hoursHundredths: Number.MAX_SAFE_INTEGER }, entry(1, 1)])).toThrow('数值过大')
   })
   it.each(['', '2026-13', '2026-00', '0000-01'])('拒绝非法月份 %s', month => expect(() => calculate({ month, entries: [] }, defaultConfig(), time)).toThrow('月份'))
+})
+
+it('新版用精确的千分之一小时跨档，不改变原始录入时长', () => {
+  const result = calculate({ month: '2026-09', entries: [entry(0, 29.99), entry(0, 0.01, 3)] },
+    defaultConfig(), time, WEIGHTED_RULE_VERSION)
+  expect(result.totalHoursHundredths).toBe(3000)
+  expect(result.tiers.slice(0, 2).map(t => tierHours(t.hoursHundredths, result))).toEqual(['30', '0.003'])
+  expect(result.tiers[1].feeCents).toBe(18)
+  expect(result.input.entries[1].hoursHundredths).toBe(1)
 })

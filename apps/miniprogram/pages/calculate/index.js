@@ -1,7 +1,7 @@
-const { sessionView, GRADES, CLASS_NAMES, parseQuantity, hours, lessons } = require('../../runtime')
+const { sessionView, RULE_VERSION, WEIGHTED_RULE_VERSION, BILLING_MODES, GRADES, CLASS_NAMES, parseQuantity, hours, lessons } = require('../../runtime')
 const { session, run, confirm, leaveGuard } = require('../../ui')
 Page({
-  data: { rows: [], month: '', result: null, sheet: false, sheetHours: '', sheetLessons: '', sheetUnit: 'hours', sheetError: '', sheetDuplicate: false, sheetHeight: 480, keyboardInset: 0, gradeIndex: 0, classIndex: 0, grades: GRADES, classes: [CLASS_NAMES[1], CLASS_NAMES[2], CLASS_NAMES[3]], keyboardOpen: false },
+  data: { billingModes: BILLING_MODES, useWeightedRule: true, rows: [], month: '', result: null, sheet: false, sheetHours: '', sheetLessons: '', sheetUnit: 'hours', sheetError: '', sheetDuplicate: false, sheetHeight: 480, keyboardInset: 0, gradeIndex: 0, classIndex: 0, grades: GRADES, classes: [CLASS_NAMES[1], CLASS_NAMES[2], CLASS_NAMES[3]], keyboardOpen: false },
   onLoad() {
     this.unsubscribe = session().subscribe(() => this.render())
     this.keyboard = ({ height }) => { if (!this.focusedInput) return; this.keyboardHeight = height; this.updateSheetLayout() }
@@ -36,6 +36,7 @@ Page({
     this.setData({ ...sessionView(s), ...(s.identifying ? { sheet: false, sheetHours: '', sheetLessons: '', sheetError: '' } : {}) })
     leaveGuard(s.hasWork && s.resultState !== 'saved')
   },
+  changeBillingRule(e) { run(() => session().setBillingRule(e.detail.value ? WEIGHTED_RULE_VERSION : RULE_VERSION)) },
   changeMonth(e) { run(() => session().setMonth(e.detail.value)) },
   openSheet() { if (!session().busy) { wx.hideKeyboard(); this.resetKeyboardLayout(); this.setData({ sheet: true, classIndex: 0, sheetHours: '', sheetLessons: '', sheetError: '', sheetUnit: 'hours' }); this.checkDuplicate() } },
   closeSheet() { run(async () => { if (!this.data.sheetDuplicate && (this.data.sheetHours || this.data.sheetLessons) && !await confirm('放弃面板内尚未添加的课时？')) return; this.setData({ sheet: false }); this.resetKeyboardLayout(); wx.hideKeyboard() }) },
