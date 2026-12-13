@@ -51,7 +51,7 @@ export function cloudRepository(db: CloudDatabase): Repository {
       const result = await db.collection('calculation_records').where(condition)
         .orderBy('savedAt', 'desc').orderBy('id', 'desc').limit(limit)
         .field({ _id: false, id: true, schemaVersion: true, month: true, totalFeeCents: true,
-          totalHoursHundredths: true, totalLessons: true, savedAt: true, configUpdatedAt: true }).get()
+          totalHoursHundredths: true, totalLessons: true, savedAt: true, configUpdatedAt: true, ruleVersion: true }).get()
       return result.data
     },
   }

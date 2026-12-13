@@ -13,7 +13,7 @@
 | 云函数运行时 | Nodejs18.15（cloudbaserc.example.json）；函数入口 index.main |
 | 微信服务端SDK | wx-server-sdk 4.0.2（固定）；生产依赖由云函数 package-lock.json 锁定 |
 | 云函数业务包输出 | Node.js 18 |
-| 规则 / 记录结构 | lower-grade-first-v1 / schemaVersion 1 |
+| 规则 / 记录结构 | lower-grade-first-v1 或 weighted-hours-first-v2 / schemaVersion 1 |
 
 腾讯云目前列出了 Node.js 18.15 的云函数运行环境；实际账号可选运行时应在控制台联调时再次确认。参见[运行环境支持](https://docs.cloudbase.net/cloud-function/runtime-support)。若该环境不再提供18.15，显式升级运行时配置和此表，重新测试后部署，不静默修改基线。
 
@@ -39,6 +39,8 @@ corepack pnpm build:wechat
 构建生成 `apps/miniprogram/runtime.js`、`cloudfunctions/ledger/index.js`，并将本地配置写入微信项目配置和小程序 `env.js`。如未提供本地配置，仍可构建，游客项目只能体验默认表本地试算，云功能会显示不可用。
 
 使用微信开发者工具导入**仓库根目录**，不要只导入 `apps/miniprogram`。工具会按 `project.config.json` 定位小程序和云函数。由项目成员微信账号登录，选择基础库3.7.12。
+
+切分支或拉取更新后，请在仓库根目录重新执行 `corepack pnpm build:wechat`，再在开发者工具编译并生成新的预览或真机调试二维码。`runtime.js` 是 Git 忽略的产物，不会随 Git 更新；仅点击开发者工具的「编译」不会重建它。若仍提示运行包版本不匹配，请核对开发者工具导入的是同一目录，再清除编译缓存、重新编译并扫码。本地试算无需部署云函数；测试新版保存或分享才需要新版 `ledger` 云函数。
 
 ## 云数据库与云函数
 
@@ -140,3 +142,7 @@ corepack pnpm test:e2e --workers=4
 可信身份和小程序调用的官方说明见[小程序调用云函数](https://docs.cloudbase.net/en/recipes/add-cloud-function-wechat-miniprogram)，事务约束见[数据库事务](https://docs.cloudbase.net/database/transaction)。
 
 本次还直接核对了安装的 `wx-server-sdk@4.0.2/index.js` 与其 `@cloudbase/database@1.4.3/dist/commonjs/transaction/index.js`：可信身份读取上下文、缺失文档返回null选项、事务回调返回值、业务异常回滚和事务冲突重试。自动化测试用实际SDK配合传输替身验证这些接口行为；真实云端事务冲突、规则和索引执行仍在部署后验收，不把本地测试等同于云联调。
+
+### 试算规则切换升级
+
+运行 `pnpm build:wechat` 后先部署新版 `ledger` 云函数，再发布配套小程序。新版云函数仍接受旧版试算请求；已有记录不迁移、不重算。

@@ -13,6 +13,16 @@ export const CLASS_NAMES = { 1: '一对一', 2: '一对二', 3: '一对三' } as
 export const MULTIPLIERS = { 1: 10, 2: 12, 3: 13 } as const
 export const TIERS = ['0～30 小时', '30～60 小时', '60～90 小时', '90～120 小时', '120～150 小时', '150 小时以上']
 export const RULE_VERSION = 'lower-grade-first-v1'
+export const WEIGHTED_RULE_VERSION = 'weighted-hours-first-v2'
+export type BillingRule = typeof RULE_VERSION | typeof WEIGHTED_RULE_VERSION
+export function isBillingRule(value: unknown): value is BillingRule {
+  return value === RULE_VERSION || value === WEIGHTED_RULE_VERSION
+}
+export function billingRuleLabel(rule?: string): string {
+  if (rule === WEIGHTED_RULE_VERSION) return '新版 · 折算工时'
+  if (rule === undefined || rule === RULE_VERSION) return '旧版 · 实际工时'
+  return '未知计费规则'
+}
 export const DEFAULT_RATES = [
   [1500, 2500, 4000, 4500],
   [6000, 8000, 9000, 10500],
@@ -41,6 +51,9 @@ export interface Detail extends Entry {
 }
 export interface TierResult { tierId: number; hoursHundredths: number; feeCents: number; details: Detail[] }
 export interface Result {
+  // Absent in legacy results. In v2 only, tier/detail allocation and interval
+  // integers (historically named *Hundredths) are in 0.001h. Input/total stay in 0.01h.
+  ruleVersion?: typeof WEIGHTED_RULE_VERSION
   calculatedAt: string
   input: Input
   config: Config
@@ -83,6 +96,9 @@ export function decimal(value: number, places: number): string {
   return raw.slice(0, -places) + (tail ? `.${tail}` : '')
 }
 export function hours(value: number): string { return decimal(value, 2) }
+export function tierHours(value: number, result: Pick<Result, 'ruleVersion'>): string {
+  return decimal(value, result.ruleVersion === WEIGHTED_RULE_VERSION ? 3 : 2)
+}
 export function lessons(value: number): string {
   const raw = multiply(String(value), '5').padStart(4, '0')
   const tail = raw.slice(-3).replace(/0+$/, '')
@@ -106,7 +122,7 @@ function safe(n: number): number {
   if (!Number.isSafeInteger(n)) throw new Error('合计数值过大，无法精确计算，请检查输入或单价')
   return n
 }
-export function calculate(input: Input, config: Config, calculatedAt: string): Result {
+export function calculate(input: Input, config: Config, calculatedAt: string, rule: BillingRule = RULE_VERSION): Result {
   if (!validMonth(input.month)) throw new Error('请选择有效的结算月份')
   if (!isConfig(config)) throw new Error('计费配置无效，请检查价格设置')
   const merged = new Map<string, Entry>()
@@ -122,27 +138,30 @@ export function calculate(input: Input, config: Config, calculatedAt: string): R
   const entries = [...merged.values()].filter(e => e.hoursHundredths > 0).sort((a, b) => a.gradeId - b.gradeId || a.classSize - b.classSize)
   const totalHoursHundredths = entries.reduce((sum, e) => safe(sum + e.hoursHundredths), 0)
   const tiers: TierResult[] = TIERS.map((_, tierId) => ({ tierId, hoursHundredths: 0, feeCents: 0, details: [] }))
+  const weighted = rule === WEIGHTED_RULE_VERSION
+  const tierWidth = weighted ? 30_000 : 3_000
   let used = 0
   for (const entry of entries) {
-    let remaining = entry.hoursHundredths
+    let remaining = weighted ? safe(entry.hoursHundredths * MULTIPLIERS[entry.classSize]) : entry.hoursHundredths
     const gradeGroupId = GROUPS.findIndex(g => (g.grades as readonly number[]).includes(entry.gradeId))
     while (remaining > 0) {
-      const tierId = Math.min(Math.floor(used / 3000), 5)
-      const allocated = Math.min(remaining, tierId === 5 ? remaining : (tierId + 1) * 3000 - used)
+      const tierId = Math.min(Math.floor(used / tierWidth), 5)
+      const allocated = Math.min(remaining, tierId === 5 ? remaining : (tierId + 1) * tierWidth - used)
       const rateCents = config.rates[tierId][gradeGroupId]
       const multiplier = MULTIPLIERS[entry.classSize]
-      // hundredths of hours × cents × multiplier/10. Round HALF_UP once per merged detail.
-      const feeCents = roundedFee(allocated, rateCents, multiplier)
+      // Divide by 1000: actual hundredths × coefficient numerator, or weighted thousandths × 1.
+      const feeCents = roundedFee(allocated, rateCents, weighted ? 1 : multiplier)
       const detail: Detail = { ...entry, hoursHundredths: allocated, gradeGroupId, tierId,
-        startHundredths: used, endHundredths: used + allocated, rateCents, multiplier, feeCents }
+        startHundredths: used, endHundredths: safe(used + allocated), rateCents, multiplier, feeCents }
       tiers[tierId].details.push(detail)
       tiers[tierId].hoursHundredths = safe(tiers[tierId].hoursHundredths + allocated)
       tiers[tierId].feeCents = safe(tiers[tierId].feeCents + feeCents)
-      used += allocated
+      used = detail.endHundredths
       remaining -= allocated
     }
   }
   return {
+    ...(weighted ? { ruleVersion: WEIGHTED_RULE_VERSION } : {}),
     calculatedAt, input: { month: input.month, entries: entries.map(e => ({ ...e })) },
     config: { ...config, rates: config.rates.map(row => [...row]) },
     totalHoursHundredths, totalLessons: lessons(totalHoursHundredths),

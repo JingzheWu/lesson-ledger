@@ -504,3 +504,58 @@ it('分享创建和图片生成的迟到响应不覆盖新身份，也不在离�
   expect(f.imageTools.saveToAlbum).not.toHaveBeenCalled()
   expect(f.imageTools.shareImage).not.toHaveBeenCalled()
 })
+
+it('新版原生页加载旧运行包时说明如何重建，不切换、不计算、不保存', async () => {
+  const f = await fixture()
+  f.s.addRow(0, 1); f.s.updateRow('0-1', 'hours', '28')
+  f.s.addRow(0, 2); f.s.updateRow('0-2', 'lessons', '6')
+  f.s.setBillingRule(runtime.RULE_VERSION); f.s.calculate()
+  // A stale runtime already has a legacy result but does not have the new setter.
+  Object.defineProperty(f.s, 'setBillingRule', { value: undefined })
+  const calculate = vi.spyOn(f.s, 'calculate'), save = vi.spyOn(f.s, 'save')
+  const page = f.load('calculate'); page.onLoad(); page.onShow()
+  expect(page.data).toMatchObject({ billingReady: false, useWeightedRule: false, canCalculate: false, canSave: false, result: null })
+  expect(page.data.runtimeError).toContain('corepack pnpm build:wechat')
+  page.changeBillingRule({ detail: { value: true } }); page.calculate(); page.save(); await f.flush()
+  expect(calculate).not.toHaveBeenCalled(); expect(save).not.toHaveBeenCalled()
+  expect(f.errors).toEqual([]); page.onUnload()
+})
+
+it('试算默认新版，切换后按旧版重算，两种已存记录和分享各保留原规则', async () => {
+  const f = await fixture(), page = f.load('calculate')
+  page.onLoad()
+  f.s.addRow(0, 1); f.s.updateRow('0-1', 'hours', '28')
+  f.s.addRow(0, 2); f.s.updateRow('0-2', 'lessons', '6')
+  expect(page.data).toMatchObject({ billingReady: true, useWeightedRule: true, runtimeError: '' })
+  page.calculate(); await f.flush()
+  expect(page.data.result).toMatchObject({ amount: '1,194.00', hours: '40', billedHours: '42.4', ruleLabel: '新版 · 折算工时' })
+  page.save(); await f.flush()
+  const weighted = f.s.saved!
+  expect(weighted.ruleVersion).toBe(runtime.WEIGHTED_RULE_VERSION)
+  page.changeBillingRule({ detail: { value: false } }); await f.flush()
+  expect(page.data.result.ruleLabel).toBe('新版 · 折算工时')
+  expect(page.data.resultState).toBe('stale')
+  expect(page.data.canSave).toBe(false)
+  page.calculate(); await f.flush()
+  expect(page.data.result).toMatchObject({ amount: '1,176.00', hours: '40', ruleLabel: '旧版 · 实际工时' })
+  page.save(); await f.flush()
+  const legacy = f.s.saved!
+  expect(legacy.ruleVersion).toBe(runtime.RULE_VERSION)
+  expect(legacy.result.ruleVersion).toBeUndefined()
+  const history = f.load('history'); history.onLoad(); await history.load(true)
+  expect(history.data.records).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id: weighted.id, ruleLabel: '新版 · 折算工时', amount: '1,194.00' }),
+    expect.objectContaining({ id: legacy.id, ruleLabel: '旧版 · 实际工时', amount: '1,176.00' }),
+  ]))
+  const detail = f.load('detail'); detail.onLoad({ id: weighted.id }); await detail.onShow()
+  expect(detail.data.view.tiers[1].details[0].formula).toBe('12.4 × 60.00 = 744.00元')
+  detail.prepareShare(); await f.flush()
+  const shared = f.load('detail'); shared.onLoad({ share: detail.data.shareToken }); await shared.onShow()
+  expect(shared.data.view).toMatchObject({ amount: '1,194.00', ruleLabel: '新版 · 折算工时' })
+  const oldDetail = f.load('detail'); oldDetail.onLoad({ id: legacy.id }); await oldDetail.onShow()
+  expect(oldDetail.data.view).toMatchObject({ amount: '1,176.00', ruleLabel: '旧版 · 实际工时' })
+  f.s.clear()
+  expect(page.data.useWeightedRule).toBe(true)
+  expect(f.errors).toEqual([])
+  oldDetail.onUnload(); shared.onUnload(); detail.onUnload(); history.onUnload(); page.onUnload()
+})

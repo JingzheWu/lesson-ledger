@@ -4,7 +4,7 @@
   <view wx:if="{{available}}" class="subtitle">配置时间 {{configTime}}</view>
   <block wx:if="{{!editing}}">
     <view wx:if="{{!available}}" class="notice warning">当前展示内置默认价格，仅供临时试算。同步个人计费表后可编辑。</view>
-    <billing-table table="{{table}}" rules="{{rules}}" title="{{available ? '当前个人计费表' : '内置默认计费表'}}">
+    <billing-table explain-both="{{true}}" table="{{table}}" rules="{{rules}}" title="{{available ? '当前个人计费表' : '内置默认计费表'}}">
       <button wx:if="{{available}}" slot="heading-action" class="link edit-rates-button" bindtap="edit" disabled="{{identifying}}" aria-label="编辑计费表"><image class="icon" src="/assets/icons/edit.png" mode="aspectFit" aria-hidden="true" /></button>
     </billing-table>
   </block>

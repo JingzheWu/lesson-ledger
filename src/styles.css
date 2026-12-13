@@ -2125,3 +2125,17 @@ td {
     margin-top:8px;
   }
 }
+
+.billing-switch { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.billing-switch input {
+  appearance: none; position: relative; margin: 0; flex: 0 0 auto;
+  inline-size: 38px; block-size: 22px; border-radius: 12px;
+  border: 1px solid #68756c; background: #68756c; cursor: pointer;
+}
+.billing-switch input::before {
+  content: ""; position: absolute; inset: 2px auto auto 2px;
+  inline-size: 16px; block-size: 16px; border-radius: 50%; background: white;
+}
+.billing-switch input:checked { background: #37664a; border-color: #37664a; }
+.billing-switch input:checked::before { inset-inline-start: 18px; }
+.billing-switch input:focus-visible { outline: 2px solid #37664a; outline-offset: 2px; }

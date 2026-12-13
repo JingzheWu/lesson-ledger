@@ -26,7 +26,7 @@ export class MemoryRepository implements Repository {
       .filter(r => r.ownerId === ownerId && (!month || r.month === month) && (!cursor || r.savedAt < cursor.savedAt || (r.savedAt === cursor.savedAt && r.id < cursor.id)))
       .sort((a, b) => b.savedAt - a.savedAt || (a.id < b.id ? 1 : -1)).slice(0, limit)
       .map(r => ({ id: r.id, schemaVersion: r.schemaVersion, month: r.month, totalFeeCents: r.totalFeeCents,
-        totalHoursHundredths: r.totalHoursHundredths, totalLessons: r.totalLessons, savedAt: r.savedAt, configUpdatedAt: r.configUpdatedAt }))
+        totalHoursHundredths: r.totalHoursHundredths, totalLessons: r.totalLessons, savedAt: r.savedAt, configUpdatedAt: r.configUpdatedAt, ...(r.ruleVersion ? { ruleVersion: r.ruleVersion } : {}) }))
   }
   count(collection: Collection): number { return [...this.data.keys()].filter(k => k.startsWith(`${collection}/`)).length }
 }

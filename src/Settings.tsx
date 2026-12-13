@@ -3,6 +3,7 @@ import { useModal } from './useModal'
 import { Info, RotateCcw, SlidersHorizontal, X } from 'lucide-react'
 import { defaultConfig, decimal, GROUPS, parsePrice, TIERS } from './domain'
 import type { Config } from './domain'
+import { BILLING_MODES } from '../packages/application/billing-copy'
 import { saveConfig } from './config'
 
 interface Props { config: Config; onClose: () => void; onApply: (config: Config, persisted: boolean) => void; returnFocus?: HTMLElement }
@@ -40,7 +41,7 @@ export default function Settings({ config, onClose, onApply, returnFocus }: Prop
     <div className="settings-intro"><span className="eyebrow">基础计费表</span><span>元／小时 · 一对一基准</span></div>
     <div className="dialog-body">
       <div className="price-editor">
-        <div className="price-editor-header"><span>累计授课小时</span>{GROUPS.map(g => <span key={g.name}>{g.name}</span>)}</div>
+        <div className="price-editor-header"><span>累计计费工时</span>{GROUPS.map(g => <span key={g.name}>{g.name}</span>)}</div>
         {TIERS.map((tier, i) => <section className="price-editor-row" key={tier} aria-label={`第${i + 1}阶梯价格`}>
           <h3><span className="tier-index">{i + 1}</span>{tier}</h3>
           {GROUPS.map((group, j) => <label key={group.name} className="price-field">
@@ -53,6 +54,7 @@ export default function Settings({ config, onClose, onApply, returnFocus }: Prop
         </section>)}
       </div>
       <p className="settings-scope">仅调整基础单价；阶梯边界、年级分组、每节时长与班型系数固定。</p>
+      <div className="settings-scope"><p>{BILLING_MODES.weighted}</p><p>{BILLING_MODES.actual}</p><p>{BILLING_MODES.selection}</p></div>
       <p className="local-notice"><Info size={16} />配置仅保存在当前站点、当前浏览器。清除浏览器数据或更换设备后不会自动恢复。月份仅作结算标签，不匹配历史价格。</p>
       <p className="revision">当前版本：{config.configRevision}</p>
       {saveError && <div className="notice error-notice" role="alert">{saveError}<button className="text-button" onClick={() => apply(false)}>仅本次使用（刷新后不保留）</button></div>}

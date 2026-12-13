@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { calculate, defaultConfig, isConfig, RULE_VERSION, validMonth } from '../packages/core/domain'
+import { calculate, defaultConfig, isBillingRule, isConfig, validMonth } from '../packages/core/domain'
+import type { BillingRule } from '../packages/core/domain'
 import { canonical, clone, isReadableRecord, LedgerError, rulesSnapshot } from '../packages/core/contracts'
 import type { CloudConfig, CreateShareRequest, Cursor, SavedRecord, SaveConfigRequest, SaveRecordRequest, SharedCalculation, ShareLink } from '../packages/core/contracts'
 import type { Documents, Repository } from './repository'
@@ -138,7 +139,7 @@ export class LedgerService {
       object(p.calculation.input, ['month', 'entries'])
       if (!Array.isArray(p.calculation.input.entries) || p.calculation.input.entries.length > 36) fail('INVALID', '课时组合最多36项')
       p.calculation.input.entries.forEach(e => object(e, ['gradeId', 'classSize', 'hoursHundredths']))
-      if (p.calculation.ruleVersion !== RULE_VERSION) fail('VERSION', '请更新小程序后重新计算')
+      if (!isBillingRule(p.calculation.ruleVersion)) fail('VERSION', '请更新小程序后重新计算')
       if (typeof p.calculation.calculatedAt !== 'string' || p.calculation.calculatedAt.length > 32 || !Number.isFinite(Date.parse(p.calculation.calculatedAt))) fail('INVALID', '计算时间无效')
     }
     const receiptId = scopedId(owner, 'share', p.requestId), fingerprint = hash(canonical(p))
@@ -164,10 +165,10 @@ export class LedgerService {
         const version = calculation.versionId ? own(await tx.get<Version>('config_versions', calculation.versionId), owner) : null
         const config = version?.config ?? defaultConfig()
         let result
-        try { result = calculate(calculation.input, config, calculation.calculatedAt) }
+        try { result = calculate(calculation.input, config, calculation.calculatedAt, calculation.ruleVersion as BillingRule) }
         catch (e) { return fail('INVALID', e instanceof Error ? e.message : '课时输入无效') }
         if (canonical(result) !== canonical(calculation.expectedResult)) fail('MISMATCH', '计算结果不一致，请重新计算后分享')
-        snapshot = { schemaVersion: 1, ruleVersion: RULE_VERSION, result, rules: version?.rules ?? rulesSnapshot(), sharedAt: this.now() }
+        snapshot = { schemaVersion: 1, ruleVersion: calculation.ruleVersion, result, rules: rulesSnapshot(calculation.ruleVersion as BillingRule), sharedAt: this.now() }
       }
       snapshot = clone(snapshot)
       snapshot.result.config.configRevision = 'shared-snapshot'
@@ -231,7 +232,7 @@ export class LedgerService {
     if (!Array.isArray(p.input.entries) || p.input.entries.length > 36) fail('INVALID', '课时组合最多36项')
     p.input.entries.forEach(e => object(e, ['gradeId', 'classSize', 'hoursHundredths']))
     if (typeof p.calculatedAt !== 'string' || p.calculatedAt.length > 32 || !Number.isFinite(Date.parse(p.calculatedAt))) fail('INVALID', '计算时间无效')
-    if (p.ruleVersion !== RULE_VERSION) fail('VERSION', '计算规则已更新，请更新小程序并重新计算')
+    if (!isBillingRule(p.ruleVersion)) fail('VERSION', '计算规则已更新，请更新小程序并重新计算')
     const key = scopedId(owner, 'record', p.requestId)
     const fingerprint = hash(canonical(p))
     return this.repo.transaction(async tx => {
@@ -245,11 +246,11 @@ export class LedgerService {
       const version = own(await tx.get<Version>('config_versions', p.versionId), owner)
       if (p.sourceRecordId) own(await tx.get<RecordDoc>('calculation_records', p.sourceRecordId), owner)
       let result
-      try { result = calculate(p.input, version.config, p.calculatedAt) }
+      try { result = calculate(p.input, version.config, p.calculatedAt, p.ruleVersion as BillingRule) }
       catch (error) { return fail('INVALID', error instanceof Error ? error.message : '课时输入无效') }
       if (canonical(result) !== canonical(p.expectedResult)) fail('MISMATCH', '计算结果不一致，请更新小程序或重新计算后核对')
       const r: RecordDoc = { id: key, ownerId: owner, schemaVersion: 1, requestId: p.requestId, versionId: p.versionId,
-        ruleVersion: RULE_VERSION, result, rules: version.rules, savedAt: this.now(), month: result.input.month,
+        ruleVersion: p.ruleVersion, result, rules: rulesSnapshot(p.ruleVersion as BillingRule), savedAt: this.now(), month: result.input.month,
         totalFeeCents: result.totalFeeCents, totalHoursHundredths: result.totalHoursHundredths, totalLessons: result.totalLessons,
         configUpdatedAt: result.config.updatedAt, ...(p.sourceRecordId ? { sourceRecordId: p.sourceRecordId } : {}) }
       await tx.put('calculation_records', key, r)

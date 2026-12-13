@@ -1,5 +1,5 @@
-import { calculate, defaultConfig, hours, lessons, parsePrice, parseQuantity, RULE_VERSION, validMonth } from '../core/domain'
-import type { ClassSize, Quantity } from '../core/domain'
+import { calculate, defaultConfig, hours, lessons, parsePrice, parseQuantity, WEIGHTED_RULE_VERSION, validMonth } from '../core/domain'
+import type { BillingRule, ClassSize, Quantity } from '../core/domain'
 import { clone, isCloudConfig, LedgerError } from '../core/contracts'
 import type { CalculationInstance, CloudConfig, SavedRecord, SaveConfigRequest, SaveRecordRequest, SaveStatus } from '../core/contracts'
 
@@ -26,6 +26,7 @@ export class Session {
   identifying = false
   epoch = 0
   month: string
+  billingRule: BillingRule = WEIGHTED_RULE_VERSION
   rows: Row[] = []
   active: CloudConfig | null = null
   latest: CloudConfig | null = null
@@ -54,6 +55,7 @@ export class Session {
   private clearPrivate(): void {
     ++this.inputRevision
     this.month = this.initialMonth
+    this.billingRule = WEIGHTED_RULE_VERSION
     this.rows = []; this.instance = null; this.saved = null; this.resultState = 'none'
     this.active = null; this.latest = null; this.pendingConfig = null; this.draft = null; this.sourceRecordId = undefined
   }
@@ -150,7 +152,13 @@ export class Session {
   setMonth(month: string): void {
     this.mutable(); if (!validMonth(month)) throw new Error('请选择有效月份')
     if (this.month === month) return
-    this.month = month; if (this.rows.length) this.notice = '月份已切换，请核对课时'
+    this.month = month; this.billingRule = WEIGHTED_RULE_VERSION; if (this.rows.length) this.notice = '月份已切换，请核对课时'
+    this.changed()
+  }
+  setBillingRule(rule: BillingRule): void {
+    this.mutable()
+    if (this.billingRule === rule) return
+    this.billingRule = rule
     this.changed()
   }
   addRow(gradeId: number, classSize: ClassSize): string {
@@ -177,7 +185,7 @@ export class Session {
   }
   removeRow(key: string): void { this.mutable(); this.rows = this.rows.filter(r => r.key !== key); this.changed() }
   clear(): void {
-    this.mutable(); ++this.inputRevision; this.rows = []; this.instance = null; this.saved = null; this.resultState = 'none'; this.sourceRecordId = undefined; this.emit()
+    this.mutable(); ++this.inputRevision; this.rows = []; this.instance = null; this.saved = null; this.resultState = 'none'; this.sourceRecordId = undefined; this.billingRule = WEIGHTED_RULE_VERSION; this.emit()
   }
   calculate(): void {
     this.mutable()
@@ -187,10 +195,10 @@ export class Session {
       if (parsed.error !== undefined) throw new Error(parsed.error)
       return { gradeId: row.gradeId, classSize: row.classSize, hoursHundredths: parsed.value }
     })
-    const result = calculate({ month: this.month, entries }, this.config, this.platform.now())
+    const result = calculate({ month: this.month, entries }, this.config, this.platform.now(), this.billingRule)
     ++this.inputRevision
     this.instance = { requestId: this.platform.requestId(), versionId: this.identityReady ? this.active?.versionId ?? null : null,
-      ruleVersion: RULE_VERSION, result, ...(this.sourceRecordId ? { sourceRecordId: this.sourceRecordId } : {}) }
+      ruleVersion: this.billingRule, result, ...(this.sourceRecordId ? { sourceRecordId: this.sourceRecordId } : {}) }
     this.saved = null; this.resultState = 'unsaved'; this.emit()
   }
   async save(): Promise<SavedRecord | null> {

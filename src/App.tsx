@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { BookOpen, CalendarDays, CheckCircle2, CircleHelp, SlidersHorizontal } from 'lucide-react'
-import { calculate, GROUPS, validMonth } from './domain'
+import { calculate, GROUPS, RULE_VERSION, WEIGHTED_RULE_VERSION, validMonth } from './domain'
 import type { Config, Quantity, Result } from './domain'
 import { loadConfig } from './config'
 import InputEditor, { emptyRows, entriesOf, rowKey, updateRow } from './InputEditor'
@@ -16,6 +16,7 @@ export default function App() {
   const [configWarning, setConfigWarning] = useState(initial.warning)
   const [month, setMonth] = useState(localMonth)
   const [monthChanged, setMonthChanged] = useState(false)
+  const [useWeightedRule, setUseWeightedRule] = useState(true)
   const [rows, setRows] = useState(emptyRows)
   const [result, setResult] = useState<Result | null>(null)
   const [stale, setStale] = useState(false)
@@ -45,7 +46,7 @@ export default function App() {
       return
     }
     try {
-      setResult(calculate({ month, entries: entriesOf(validated) }, config, new Date().toISOString()))
+      setResult(calculate({ month, entries: entriesOf(validated) }, config, new Date().toISOString(), useWeightedRule ? WEIGHTED_RULE_VERSION : RULE_VERSION))
       setStale(false)
       setError('')
       setNotice('计算完成，可在下方核对阶梯明细与本次计费表。')
@@ -53,7 +54,7 @@ export default function App() {
   }
   function clear() {
     if (rows.some(r => r.hours || r.lessons) && !window.confirm('确定清空全部课时与结算结果？月份和已保存的计费配置会保留。')) return
-    setRows(emptyRows()); setResult(null); setStale(false); setError(''); setNotice('课时与结果已清空。'); setMonthChanged(false)
+    setRows(emptyRows()); setUseWeightedRule(true); setResult(null); setStale(false); setError(''); setNotice('课时与结果已清空。'); setMonthChanged(false)
   }
   function applyConfig(next: Config, persisted: boolean) {
     setConfig(next); setSessionConfig(!persisted); setConfigWarning(''); setModal(null)
@@ -73,7 +74,7 @@ export default function App() {
           <MonthLabel />
           <div className="month-picker">
             <CalendarDays size={18} />
-            <input id="month" type="month" value={month} min="0001-01" max="9999-12" aria-describedby="month-hint" aria-invalid={!validMonth(month)} onChange={e => { setMonth(e.target.value); setMonthChanged(true); dirty() }} />
+            <input id="month" type="month" value={month} min="0001-01" max="9999-12" aria-describedby="month-hint" aria-invalid={!validMonth(month)} onChange={e => { setMonth(e.target.value); setUseWeightedRule(true); setMonthChanged(true); dirty() }} />
           </div>
           <button className="secondary-button settings-button" aria-haspopup="dialog" onClick={e => setModal({ view: 'settings', trigger: e.currentTarget })}><SlidersHorizontal size={16} />计费设置</button>
         </div>
@@ -81,7 +82,7 @@ export default function App() {
       {configWarning && <div className="notice warning-notice" role="alert">{configWarning}</div>}
       {sessionConfig && <div className="notice warning-notice" role="status">当前价格仅本次使用，刷新后不会保留。</div>}
       {monthChanged && <div className="notice month-notice" role="status">已切换结算月份，课时尚未清空。请核对并修改本月课时；月份不自动加载历史记录或价格。</div>}
-      <div className="workspace"><InputEditor rows={rows} setRow={setRow} openGroups={openGroups} setOpenGroups={setOpenGroups} openGrades={openGrades} setOpenGrades={setOpenGrades} onClear={clear} onCalculate={onCalculate} error={error} /><ResultSummary result={result} stale={stale} /></div>
+      <div className="workspace"><InputEditor rows={rows} setRow={setRow} openGroups={openGroups} setOpenGroups={setOpenGroups} openGrades={openGrades} setOpenGrades={setOpenGrades} onClear={clear} onCalculate={onCalculate} useWeightedRule={useWeightedRule} onToggleRule={checked => { setUseWeightedRule(checked); dirty() }} error={error} /><ResultSummary result={result} stale={stale} /></div>
       <div className="live-notice" role="status" aria-live="polite">{notice && <><CheckCircle2 size={16} />{notice}</>}</div>
       {result ? <Settlement result={result} stale={stale} /> : <section className="empty-result"><div className="empty-icon"><ReceiptIllustration /></div><div><h2>明细清楚，结算心中有数</h2><p>填写课时后点击计算，查看阶梯明细与完整计费表。</p></div><span className="empty-pill">等待你的第一笔记录</span></section>}
       <footer className="site-footer"><span><BookOpen size={15} />课时小账 <i>·</i> 认真记录每一份付出</span><p>月度课时费不含底薪、奖金或税费，不等同于实发工资。</p></footer>
