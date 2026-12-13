@@ -2,6 +2,7 @@
   <view class="eyebrow">LESSON LEDGER</view>
   <view class="title">每一课，都有数</view>
   <view class="subtitle">月度课时费 · 先核对，再保存</view>
+  <view wx:if="{{runtimeError}}" class="notice warning">{{runtimeError}}</view>
   <view class="notice sync-notice {{defaultPrices ? 'warning' : ''}}">
     <view class="notice-row">
       <view class="notice-message">{{notice}}</view>
@@ -40,7 +41,7 @@
   <view class="subtitle">{{billingModes.weighted}}</view>
   <view class="subtitle">{{billingModes.actual}}</view>
 </view>
-<view class="bottom-bar {{keyboardOpen ? 'bottom-bar-inline' : ''}}"><view class="row"><view><text class="total">{{totalHours}}</text> 小时</view><view class="muted">折算 {{totalLessons}} 节</view></view><view class="row billing-switch"><label for="trial-billing-switch">使用新版计费规则</label><switch id="trial-billing-switch" aria-label="使用新版计费规则" checked="{{useWeightedRule}}" disabled="{{busy}}" color="#37664a" bindchange="changeBillingRule" /></view><button class="primary" bindtap="calculate" disabled="{{!canCalculate}}">{{result ? '重新计算课时费' : '计算课时费'}}</button></view>
+<view class="bottom-bar {{keyboardOpen ? 'bottom-bar-inline' : ''}}"><view class="row"><view><text class="total">{{totalHours}}</text> 小时</view><view class="muted">折算 {{totalLessons}} 节</view></view><view wx:if="{{billingReady}}" class="row billing-switch"><label for="trial-billing-switch">使用新版计费规则</label><switch id="trial-billing-switch" aria-label="使用新版计费规则" checked="{{useWeightedRule}}" disabled="{{busy}}" color="#37664a" bindchange="changeBillingRule" /></view><button class="primary" bindtap="calculate" disabled="{{!billingReady || !canCalculate}}">{{result ? '重新计算课时费' : '计算课时费'}}</button></view>
 <view class="overlay" wx:if="{{sheet}}" bindtap="closeSheet" catchtouchmove="stop">
   <view class="sheet" style="padding-bottom: {{keyboardInset}}px" catchtap="stop">
     <view class="sheet-content {{keyboardOpen ? 'sheet-keyboard' : ''}}" style="height: {{sheetHeight}}px">

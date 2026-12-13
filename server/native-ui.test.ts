@@ -505,12 +505,28 @@ it('分享创建和图片生成的迟到响应不覆盖新身份，也不在离�
   expect(f.imageTools.shareImage).not.toHaveBeenCalled()
 })
 
+it('新版原生页加载旧运行包时说明如何重建，不切换、不计算、不保存', async () => {
+  const f = await fixture()
+  f.s.addRow(0, 1); f.s.updateRow('0-1', 'hours', '28')
+  f.s.addRow(0, 2); f.s.updateRow('0-2', 'lessons', '6')
+  f.s.setBillingRule(runtime.RULE_VERSION); f.s.calculate()
+  // A stale runtime already has a legacy result but does not have the new setter.
+  Object.defineProperty(f.s, 'setBillingRule', { value: undefined })
+  const calculate = vi.spyOn(f.s, 'calculate'), save = vi.spyOn(f.s, 'save')
+  const page = f.load('calculate'); page.onLoad(); page.onShow()
+  expect(page.data).toMatchObject({ billingReady: false, useWeightedRule: false, canCalculate: false, canSave: false, result: null })
+  expect(page.data.runtimeError).toContain('corepack pnpm build:wechat')
+  page.changeBillingRule({ detail: { value: true } }); page.calculate(); page.save(); await f.flush()
+  expect(calculate).not.toHaveBeenCalled(); expect(save).not.toHaveBeenCalled()
+  expect(f.errors).toEqual([]); page.onUnload()
+})
+
 it('试算默认新版，切换后按旧版重算，两种已存记录和分享各保留原规则', async () => {
   const f = await fixture(), page = f.load('calculate')
   page.onLoad()
   f.s.addRow(0, 1); f.s.updateRow('0-1', 'hours', '28')
   f.s.addRow(0, 2); f.s.updateRow('0-2', 'lessons', '6')
-  expect(page.data.useWeightedRule).toBe(true)
+  expect(page.data).toMatchObject({ billingReady: true, useWeightedRule: true, runtimeError: '' })
   page.calculate(); await f.flush()
   expect(page.data.result).toMatchObject({ amount: '1,194.00', hours: '40', billedHours: '42.4', ruleLabel: '新版 · 折算工时' })
   page.save(); await f.flush()
